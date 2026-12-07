@@ -1,0 +1,113 @@
+================================================================
+  SlotSync UM — How to Run (Universiti Malaya FOP Hackathon)
+================================================================
+
+REQUIREMENTS
+------------
+- JDK 21 or newer (javac + java on your PATH). No Maven, no frameworks.
+- A modern web browser (Chrome / Edge / Firefox).
+- Optional: ILMU_API_KEY environment variable, to enable the AI features
+  (timetable vision parsing + AI agenda generation). Without it, the server
+  still runs and everything non-AI works; AI endpoints return 502
+  AI_SERVICE_UNAVAILABLE.
+
+STEP 1 — COMPILE THE JAVA BACKEND (should report zero errors)
+-------------------------------------------------------------
+From the project root (SlotSync-UM):
+
+    cd src/main/java
+    javac -d out slotsync/*.java
+
+STEP 2 — SET THE AI KEY (OPTIONAL, for demo of AI features)
+-----------------------------------------------------------
+Windows (cmd):
+    set ILMU_API_KEY=sk-...
+Windows (PowerShell):
+    $env:ILMU_API_KEY="sk-..."
+macOS / Linux:
+    export ILMU_API_KEY=sk-...
+
+STEP 3 — RUN THE BACKEND SERVER (port 8080)
+-------------------------------------------
+Still inside src/main/java, passing the shared DB file at the project root:
+
+    java -cp out slotsync.SlotSyncApp --port 8080 --db ..\..\..\slotsync-db.txt
+
+(Windows path shown; on macOS/Linux use --db ../../../slotsync-db.txt)
+
+You should see:
+    SlotSync UM backend running on http://localhost:8080
+
+Data persists to the text file slotsync-db.txt at the project ROOT
+(SlotSync-UM\slotsync-db.txt) so it is easy to find and share. It ships
+pre-loaded with the demo group "fop hackathon project" (5 members and their
+timetable slots). Delete the file to start completely fresh.
+
+STEP 4 — OPEN THE FRONTEND
+--------------------------
+The frontend is plain HTML/CSS/JS in the frontend/ folder. It connects ONLY
+to the Java backend at http://localhost:8080. Open it either way:
+
+(a) Double-click frontend\index.html, or
+(b) Serve it (recommended so it has its own origin):
+    Windows (PowerShell):   cd frontend; python -m http.server 5500
+    then open  http://localhost:5500
+
+CORS is already enabled on the backend (Access-Control-Allow-Origin: *),
+so the browser allows requests from any local frontend origin.
+
+STEP 5 — DEMO FLOW (suggested order for the video)
+--------------------------------------------------
+1. GROUPS tab   -> Create a study group (e.g. "WIA2001 Project Squad",
+                   module WIA2001). The group is auto-selected.
+2. TIMETABLE tab-> Upload a MAYA timetable screenshot, enter memberId +
+                   memberName, click "Parse with AI". Extracted class blocks
+                   are shown in a table. (Needs ILMU_API_KEY; without it you
+                   can demo the error banner showing AI_SERVICE_UNAVAILABLE.)
+3. Repeat step 2 for 2-3 group members (each gets a memberId).
+4. HEATMAP tab  -> Load Heatmap: 08:00-22:00 weekly grid, colors show how
+                   many members are busy; click a cell for free/busy names.
+5. RECOMMENDATIONS tab -> Choose duration, preferred days, min attendance,
+                   click "Find Slots". Each result shows venues with the
+                   polymorphic spaceDescription and distanceScore pill
+                   (km). "Use this venue" fills the meeting form.
+6. MEETING tab  -> Confirm a meeting (day, time, duration, venue). Then:
+                   - Download .ics -> saves the RFC 5545 calendar file.
+                   - AI Agenda -> enter a project title + notes, generate
+                     agenda items and action items (needs ILMU_API_KEY).
+
+ERROR HANDLING DEMO (important for evaluation)
+----------------------------------------------
+Whenever the Java backend throws a custom exception, a red banner appears
+at the top showing the EXACT error code and message, e.g.:
+
+  400 VALIDATION_FAILED        - blank group name / bad memberName
+  404 NOT_FOUND                - unknown groupId or meetingId
+  422 BUSINESS_RULE_VIOLATED   - recommendations before any member exists
+  502 AI_SERVICE_UNAVAILABLE   - ILMU_API_KEY missing / AI call failed
+
+To demo 404: pick a group, then edit its id out of the URL via DevTools, or
+simply stop the server and click anything to see NETWORK_ERROR.
+To demo 422: create a fresh group and go straight to Recommendations.
+To demo 502: run without ILMU_API_KEY and try Timetable Upload or AI Agenda.
+
+TROUBLESHOOTING
+---------------
+- "Cannot reach the Java backend": the server is not running, or the port is
+  busy. Restart it; use a different --port if 8080 is taken (the frontend
+  API_BASE in frontend/app.js must then be updated too).
+- Compile errors: make sure you are on JDK 21+ (java -version) and running
+  javac from inside src/main/java so the package paths match.
+- AI endpoints fail: check ILMU_API_KEY is set in the SAME terminal that
+  launched the java server. Never commit or share the key itself.
+
+PROJECT LAYOUT (what each folder is for)
+----------------------------------------
+SlotSync-UM\
+  HOW_TO_RUN.txt        <- this file
+  README.md             <- backend architecture & API reference
+  slotsync-db.txt       <- shared demo database (5 members + timetable slots)
+  docs\SAMPLE_PAYLOADS.md <- JSON request/response examples for every endpoint
+  frontend\             <- GUI (index.html + styles.css + app.js), no build step
+  src\main\java\slotsync\ <- pure-Java backend source (22 files)
+  src\main\java\out\    <- compiled classes (rebuild with javac -d out slotsync\*.java)

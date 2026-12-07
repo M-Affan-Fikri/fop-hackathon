@@ -1,0 +1,22 @@
+# Compiled Java classes / build output
+out/
+*.class
+
+# OS junk files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / secrets — never commit API keys
+.env
+.env.*
+*.env
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Editor/system temp files
+*.tmp
+*.log

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlotSync UM — Group Schedule Optimizer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🎓</span>
+      <div>
+        <h1>SlotSync <span class="um">UM</span></h1>
+        <p class="tagline">Universiti Malaya — Group Schedule &amp; Study-Room Optimizer</p>
+      </div>
+    </div>
+    <div class="health" id="healthBadge">Checking server…</div>
+  </header>
+
+  <!-- Global error banner: shows exact backend error code + message -->
+  <div id="errorBanner" class="error-banner hidden">
+    <div class="error-banner-body">
+      <span class="error-icon">⛔</span>
+      <div>
+        <strong class="error-code" id="errorCode">ERROR</strong>
+        <span class="error-message" id="errorMessage"></span>
+      </div>
+    </div>
+    <button id="errorClose" class="error-close" aria-label="Dismiss">✕</button>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="groups">👥 Groups</button>
+    <button class="tab" data-tab="timetable">📸 Timetable Upload</button>
+    <button class="tab" data-tab="heatmap">🗓️ Weekly Heatmap</button>
+    <button class="tab" data-tab="recommendations">💡 Recommendations</button>
+    <button class="tab" data-tab="meeting">📅 Meeting &amp; AI Agenda</button>
+  </nav>
+
+  <main>
+    <!-- ============ TAB 1: GROUP MANAGEMENT ============ -->
+    <section id="tab-groups" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Create Study Group</h2>
+          <form id="groupForm">
+            <label>Group Name
+              <input type="text" id="groupName" placeholder="e.g. WIA2001 Project Squad" required />
+            </label>
+            <label>Module Code
+              <input type="text" id="groupModule" placeholder="e.g. WIA2001" required />
+            </label>
+            <button type="submit" class="btn primary">Create Group</button>
+          </form>
+        </div>
+        <div class="card">
+          <h2>Your Study Groups <button class="btn small ghost" id="refreshGroups">↻ Refresh</button></h2>
+          <div id="groupList" class="group-list"><p class="muted">No groups yet — create one on the left.</p></div>
+        </div>
+      </div>
+      <div class="card" id="groupMembersCard" hidden>
+        <h2>Members of <span id="selectedGroupName"></span></h2>
+        <div id="memberList"></div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 2: TIMETABLE UPLOAD ============ -->
+    <section id="tab-timetable" class="panel">
+      <div class="card">
+        <h2>Upload MAYA Timetable Screenshot (AI Vision)</h2>
+        <p class="muted">The ILMU AI reads the screenshot and extracts class blocks. Requires <code>ILMU_API_KEY</code> to be set on the server.</p>
+        <form id="timetableForm">
+          <div class="grid-2">
+            <label>Member ID
+              <input type="text" id="memberId" placeholder="e.g. 23101234" required />
+            </label>
+            <label>Member Name
+              <input type="text" id="memberName" placeholder="e.g. Aiman" required />
+            </label>
+          </div>
+          <label>Timetable Screenshot
+            <input type="file" id="timetableImage" accept="image/*" required />
+          </label>
+          <div id="imagePreview" class="image-preview hidden"><img id="previewImg" alt="Timetable preview" /></div>
+          <button type="submit" class="btn primary">Parse with AI ✨</button>
+        </form>
+        <div id="parseResult" class="hidden">
+          <h3>Parsed Class Blocks (<span id="blocksParsed"></span> found)</h3>
+          <table class="table" id="blocksTable">
+            <thead><tr><th>Day</th><th>Start</th><th>End</th><th>Course</th><th>Activity</th><th>Venue</th></tr></thead>
+            <tbody id="blocksBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 3: HEATMAP ============ -->
+    <section id="tab-heatmap" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Weekly Availability Heatmap (08:00–22:00)</h2>
+          <button class="btn small" id="loadHeatmap">Load Heatmap</button>
+        </div>
+        <div class="legend">
+          <span class="chip free">All free</span>
+          <span class="chip mid">Some busy</span>
+          <span class="chip busy">Most busy</span>
+          <span class="chip full">Fully busy</span>
+        </div>
+        <div id="heatmapWrap"><p class="muted">Select a group first, then click “Load Heatmap”.</p></div>
+        <div id="heatmapTooltip" class="tooltip hidden"></div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 4: RECOMMENDATIONS ============ -->
+    <section id="tab-recommendations" class="panel">
+      <div class="card">
+        <h2>Smart Meeting &amp; Venue Recommendations</h2>
+        <form id="recForm" class="filters">
+          <label>Duration (minutes)
+            <select id="recDuration">
+              <option value="30">30</option>
+              <option value="60" selected>60</option>
+              <option value="90">90</option>
+              <option value="120">120</option>
+            </select>
+          </label>
+          <label>Preferred Days
+            <fieldset class="day-picker" id="recDays">
+              <label class="day-chip"><input type="checkbox" value="MONDAY" /> Mon</label>
+              <label class="day-chip"><input type="checkbox" value="TUESDAY" /> Tue</label>
+              <label class="day-chip"><input type="checkbox" value="WEDNESDAY" /> Wed</label>
+              <label class="day-chip"><input type="checkbox" value="THURSDAY" /> Thu</label>
+              <label class="day-chip"><input type="checkbox" value="FRIDAY" /> Fri</label>
+              <label class="day-chip"><input type="checkbox" value="SATURDAY" /> Sat</label>
+              <label class="day-chip"><input type="checkbox" value="SUNDAY" /> Sun</label>
+            </fieldset>
+          </label>
+          <label>Min Attendance %
+            <select id="recMinAttendance">
+              <option value="100">100%</option>
+              <option value="75" selected>75%</option>
+              <option value="50">50%</option>
+              <option value="25">25%</option>
+            </select>
+          </label>
+          <button type="submit" class="btn primary">Find Slots</button>
+        </form>
+        <div id="recResults"></div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 5: MEETING & AGENDA ============ -->
+    <section id="tab-meeting" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Confirm a Meeting</h2>
+          <form id="meetingForm">
+            <label>Day
+              <select id="meetingDay">
+                <option>MONDAY</option><option>TUESDAY</option><option>WEDNESDAY</option>
+                <option>THURSDAY</option><option>FRIDAY</option><option>SATURDAY</option><option>SUNDAY</option>
+              </select>
+            </label>
+            <div class="grid-2">
+              <label>Start Time
+                <input type="time" id="meetingStart" value="10:00" required />
+              </label>
+              <label>Duration (min)
+                <select id="meetingDuration">
+                  <option value="30">30</option>
+                  <option value="60" selected>60</option>
+                  <option value="90">90</option>
+                  <option value="120">120</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid-2">
+              <label>Venue Name <span class="muted">(optional)</span>
+                <input type="text" id="meetingVenueName" placeholder="e.g. FSKTM Discussion Room" />
+              </label>
+              <label>Venue Location <span class="muted">(optional)</span>
+                <input type="text" id="meetingVenueLocation" placeholder="e.g. Level 2, FSKTM" />
+              </label>
+            </div>
+            <button type="submit" class="btn primary">Confirm Meeting</button>
+          </form>
+          <div id="meetingResult" class="hidden">
+            <h3>✅ Meeting Confirmed</h3>
+            <p id="meetingDetails"></p>
+            <div class="btn-row">
+              <button class="btn" id="downloadIcs">⬇️ Download .ics Calendar File</button>
+              <button class="btn ghost" id="copyIcsUrl">📋 Copy Calendar URL</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>AI Agenda &amp; Action Items</h2>
+          <p class="muted">Uses the ILMU API. Requires <code>ILMU_API_KEY</code> on the server.</p>
+          <form id="agendaForm">
+            <label>Project Title
+              <input type="text" id="agendaTitle" placeholder="e.g. CampusBus Route Optimizer" required />
+            </label>
+            <label>Module Code <span class="muted">(optional)</span>
+              <input type="text" id="agendaModule" placeholder="e.g. WIA2001" />
+            </label>
+            <label>Brief Notes <span class="muted">(optional)</span>
+              <textarea id="agendaNotes" rows="2" placeholder="What should this meeting cover?"></textarea>
+            </label>
+            <label>Past Meeting Summary <span class="muted">(optional)</span>
+              <textarea id="agendaPast" rows="2" placeholder="What happened last time?"></textarea>
+            </label>
+            <button type="submit" class="btn primary">Generate Agenda ✨</button>
+          </form>
+          <div id="agendaResult" class="hidden"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>SlotSync UM · FOP Hackathon · Pure Java backend on <code id="apiBase">http://localhost:8080</code></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
