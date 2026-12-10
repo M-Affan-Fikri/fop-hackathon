@@ -3,7 +3,9 @@
    Talks ONLY to the pure-Java backend at http://localhost:8080
    ============================================================ */
 
-const API_BASE = "http://localhost:8080";
+/* Backend URL: set in config.js (API_BASE_URL). Falls back to localhost
+   so the app still works when opened locally with the Java server running. */
+const API_BASE = window.API_BASE_URL || "http://localhost:8080";
 
 /* ---------- State ---------- */
 const state = {
