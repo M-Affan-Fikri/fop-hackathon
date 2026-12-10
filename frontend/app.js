@@ -104,10 +104,11 @@ document.querySelectorAll(".tab").forEach((tab) => {
 /* ---------- Health badge ---------- */
 async function checkHealth() {
   const badge = $("healthBadge");
+  $("apiBase").textContent = API_BASE;
   try {
     const res = await fetch(API_BASE + "/api/health");
     if (res.ok) {
-      badge.textContent = "● Server online (localhost:8080)";
+      badge.textContent = "● Server online";
       badge.className = "health up";
       return;
     }
